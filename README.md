@@ -215,3 +215,13 @@ real email recovery, and physical phone/tablet tests remain unverified.
 ## Calendar182 education
 
 Open **Calendar182 Education** in My Library to add personal study editions of the maintained calendar tutorials, glossary and exercises. Calendar’s **Open in reader_notes** link opens the corresponding lesson. Highlights and annotations use the existing private rich editor; repeated imports do not overwrite them. See [Calendar education](CALENDAR_EDUCATION.md).
+
+## Prepare a phone for offline article reading
+
+On the phone, use a regular browser or installed Reader Notes app, then open **Library → More → Offline reading**. Choose **Download & prepare article library** for a signed-in library, or **Prepare device articles** for local/imported articles. Keep the page open until preparation completes. Preparation caches the app/editor and imported article originals, retains existing device drafts/conflicts, and pauses automatic library sync on this device. It does not upload pending drafts. Test opening and editing an article in airplane mode before leaving home.
+
+While paused, Save keeps edits on the device. **My Account → Sync now** exchanges changes once without resuming automatic sync. Use **Resume automatic library sync** in Offline reading to restore the normal behavior. The preference is per browser/account library, survives reload, and is cleared with that account's cache on sign-out. Other explicit cloud features remain available; this is not a network-blocking mode.
+
+To transfer from an iMac without downloading articles from Supabase, export a Reader Notes JSON backup on the iMac, transfer it to the phone (for example with AirDrop or Files), and use **My Account → Import backup**. Existing article IDs are skipped, so this is an initial transfer rather than ongoing two-way file synchronization. Export phone edits as a separate backup before moving or clearing them.
+
+This stage covers working article editions, saved annotations, imported article originals and the editor. PDFs, external images/audio/video, shared and Demo libraries, and uncached original dictionary datasets are not prepared. Sign-out clears account copies; private browsing copies disappear when its windows close. Request durable storage where supported and retain independent backups. This does not yet move the master database onto an iMac server or provide remote access to it.

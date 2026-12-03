@@ -31,6 +31,7 @@ async function loadActivity(){
  const signature=complete.meta.filter(m=>m.kind==='study').map(m=>m.id+':'+(m.fingerprint||'')).sort().join('|');
  const cached=await db.getSetting(`catalog-activity:${owner}`);if(token!==activityToken)return;
  if(cached?.signature===signature){originalActivity=cached.data;render();return;}
+ if(cloud.autoSyncPaused)return;
  const result={};try{for(const meta of complete.meta.filter(m=>m.kind==='study')){const key=`import-record:${owner}:${meta.id}`;let record=await db.getSetting(key);if(token!==activityToken||owner!==scope)return;if(!record){record=await cloud.importPayload(meta.id);if(token!==activityToken||owner!==scope)return;if(!record)throw Error('History unavailable');await db.setSetting(key,record);}if(token!==activityToken||owner!==scope)return;for(const r of record.payload.records||[])if(['reading-workspace-history-v1','reading-workspace-editing-history-v1'].includes(r.key))result[r.key]=r.value;}
  if(token!==activityToken)return;originalActivity=result;if(Object.keys(result).length)await db.setSetting(`catalog-activity:${owner}`,{signature,data:result});render();}catch{if(token===activityToken)notify('Reading history could not be loaded. Original records remain preserved.',true);}
 }
@@ -45,7 +46,7 @@ const complete=new CompleteMigration({cloud,context:()=>({scope,books,book:curre
 const rich=new RichEditor({context:()=>({scope,books,book:current()}),notify,
   onDirty:()=>{unsaved=true;editGeneration++;status('Unsaved rich edits…');},
   onState:values=>{if(!current())return;if(rich.value!==current().richState||values.content!==$('content').value){$('content').value=values.content;unsaved=true;editGeneration++;clearTimeout(timer);timer=setTimeout(()=>run(saveDraft,true),800);}},
-  onAction:async m=>{if(m.action==='sync')return run(sync);if(m.action==='library'||m.action==='collection')return run(async()=>{const group=classifyImport(complete.meta.find(x=>x.bookId===active));if(!await returnToLibrary())return;if(m.action==='collection'){$('library-category').value=group.category;render();$('library-collection').value=group.collection;render();}});if(m.action==='offline'){review('Offline reading');$('review-body').append(node('p','Previously opened working editions and their saved media remain on this device. Connect once to prepare an imported original. Offline edits stay queued for account synchronization; export backups before clearing browser data.'));return;}if(m.action==='install'){if(installPrompt){await installPrompt.prompt();installPrompt=null;}else{review('Install Reader Notes');$('review-body').append(node('p','Use your browser’s Install app command, or Add to Home Screen on your phone. The app must first be opened online to prepare offline reading.'));}return;}if(m.action==='account')$('account-button').click();if(m.action==='sharing')return run(async()=>{await saveDraft();await sharing.openOwn();});if(m.action==='backup')return run(exportBackup);if(m.action==='source'&&/^https?:\/\//.test(m.url||'')){const lesson=educationLink(m.url);if(lesson)return run(()=>education.visitLesson(lesson));review('Original source');const a=node('a','Open original source');a.href=m.url;a.target='_blank';a.rel='noopener noreferrer';$('review-body').append(a);return;}if(m.action==='dictionary'||m.action==='settings'){document.body.classList.add('studio-extras-open');if(m.action==='dictionary'){await tools.revealDictionary();$('import-dictionary-query').focus();}}}
+  onAction:async m=>{if(m.action==='sync')return run(sync);if(m.action==='library'||m.action==='collection')return run(async()=>{const group=classifyImport(complete.meta.find(x=>x.bookId===active));if(!await returnToLibrary())return;if(m.action==='collection'){$('library-category').value=group.category;render();$('library-collection').value=group.collection;render();}});if(m.action==='offline')return run(showOfflineReading);if(m.action==='install'){if(installPrompt){await installPrompt.prompt();installPrompt=null;}else{review('Install Reader Notes');$('review-body').append(node('p','Use your browser’s Install app command, or Add to Home Screen on your phone. The app must first be opened online to prepare offline reading.'));}return;}if(m.action==='account')$('account-button').click();if(m.action==='sharing')return run(async()=>{await saveDraft();await sharing.openOwn();});if(m.action==='backup')return run(exportBackup);if(m.action==='source'&&/^https?:\/\//.test(m.url||'')){const lesson=educationLink(m.url);if(lesson)return run(()=>education.visitLesson(lesson));review('Original source');const a=node('a','Open original source');a.href=m.url;a.target='_blank';a.rel='noopener noreferrer';$('review-body').append(a);return;}if(m.action==='dictionary'||m.action==='settings'){document.body.classList.add('studio-extras-open');if(m.action==='dictionary'){await tools.revealDictionary();$('import-dictionary-query').focus();}}}
 });
 tools.rich=rich;rich.onLoaded=()=>tools.syncRichPanels();
 rich.onSelection=value=>{tools.selected=value;};
@@ -89,7 +90,7 @@ async function loadScope(){
   ready=false;rich.close();education.reset();demo.reset();study.reset();organizer.reset();pdfLibrary.reset();
   const next=cloud.session?`account:${cloud.session.user.id}`:'local';
   await acquireLock(next);
-  activityToken++;readingActivity={};originalActivity={};libraryExpansion.clear();scope=next;lastSync=await db.getSetting(`last-sync:${scope}`)||null;pdfBooks=new Set((await db.listAssets(scope)).filter(a=>!['cloud-pdf:','device-pdf:','mixed-file:'].some(prefix=>a.key.slice(scope.length+1).startsWith(prefix))).map(a=>a.key.slice(scope.length+1)));books=await db.listBooks(scope);active=null;unsaved=false;closePdf();
+  activityToken++;readingActivity={};originalActivity={};libraryExpansion.clear();scope=next;cloud.autoSyncPaused=await db.getSetting(`offline-reading:${scope}`)===true;lastSync=await db.getSetting(`last-sync:${scope}`)||null;pdfBooks=new Set((await db.listAssets(scope)).filter(a=>!['cloud-pdf:','device-pdf:','mixed-file:'].some(prefix=>a.key.slice(scope.length+1).startsWith(prefix))).map(a=>a.key.slice(scope.length+1)));books=await db.listBooks(scope);active=null;unsaved=false;closePdf();
   sharing.reset();migration.reset();
   for(const id of ['title','language','content','notes'])$(id).value='';
   $('review-dialog').close();$('review-body').replaceChildren();$('review-actions').replaceChildren();
@@ -143,7 +144,7 @@ function paintEditor(book){
   $('content').value=book.content;$('notes').value=book.notes;
   unsaved=false;status(book.conflict?'Conflict needs review':book.dirty?(cloud.session?'Saved on this device · waiting to sync':'Saved on this device'):'Synced');
 }
-async function hydrateRich(book){const meta=complete.meta.find(x=>x.bookId===book.id);const record=meta&&!book.richState?await complete.record(meta):null;const sourceUrl=linkImports.sources.find(s=>s.id===book.id)?.original_url;const correctionMeta=complete.meta.find(x=>x.kind==='corrections');let dictionaryOverrides;try{dictionaryOverrides=correctionMeta?(await complete.record(correctionMeta)).payload.overrides:undefined;}catch{}await rich.open(book,{...record?.payload,sourceUrl,...(dictionaryOverrides?{dictionaryOverrides}:{})});const view=tools.profile.views?.[`${book.id}:${tools.target}`];if(view)rich.tool('view',view);}
+async function hydrateRich(book){const meta=complete.meta.find(x=>x.bookId===book.id);let record=null;if(meta&&!book.richState){try{record=await complete.record(meta);}catch{notify('Original rich edition is unavailable from the cloud. Opening your device working text; export a backup before clearing browser data.',true);}}const sourceUrl=linkImports.sources.find(s=>s.id===book.id)?.original_url;const correctionMeta=complete.meta.find(x=>x.kind==='corrections');let dictionaryOverrides;try{dictionaryOverrides=correctionMeta?(await complete.record(correctionMeta)).payload.overrides:undefined;}catch{}await rich.open(book,{...record?.payload,sourceUrl,...(dictionaryOverrides?{dictionaryOverrides}:{})});const view=tools.profile.views?.[`${book.id}:${tools.target}`];if(view)rich.tool('view',view);}
 async function openBook(id){
   if(!tools.confirmLeave())return;
   await pdfLibrary.flush();pdfLibrary.close();
@@ -203,9 +204,10 @@ async function createBook(title='Untitled article',content=''){
   const book={id:crypto.randomUUID(),title,language:'',content,notes:'',deleted:false,revision:0,dirty:true,history:[],updatedAt:new Date().toISOString()};
   validateBook(book);await db.putBook(scope,book);books.push(book);await openBook(book.id);
 }
-async function sync(){
+async function sync({force=false}={}){
   await saveDraft();const syncGeneration=editGeneration;
   if(!cloud.session){render();return;}
+  if(cloud.autoSyncPaused&&!force){status('Saved on this device · library sync paused');updateAccount();return;}
   status('Syncing…');$('sync-indicator').textContent='Syncing…';
   // Persist each result before the next request. Interrupted runs retain the rest.
   for(const original of [...books].filter(b=>b.dirty&&!b.conflict)){
@@ -216,7 +218,7 @@ async function sync(){
     await db.putBook(scope,next);books=books.map(b=>b.id===next.id?next:b);
   }
   if(pdfLibrary.available){await pdfLibrary.refresh();await pdfLibrary.flush();await organizer.refresh();}
-  const remote=await cloud.list();
+  const remote=await cloud.list(books);
   if(!Array.isArray(remote))throw new Error('Cloud returned an invalid library.');
   const merged=new Map(books.map(b=>[b.id,b]));
   for(const record of remote){validateBook(record);merged.set(record.id,mergeRemote(merged.get(record.id),record));}
@@ -225,10 +227,55 @@ async function sync(){
   const conflicts=books.filter(b=>b.conflict).length;
   if(cloud.config.migrationEnabled){await complete.refresh();render();void loadActivity();}
   lastSync=new Date().toISOString();await db.setSetting(`last-sync:${scope}`,lastSync);updateAccount();
+  cloud.autoSyncAfter=0;
   rich.saved(conflicts?'同步冲突：两个版本均已保留':'已保存并同步');
   notify(conflicts?`${conflicts} article(s) need conflict review. Both versions are retained.`:'Library synchronized.');
 }
 function review(title){$('review-title').textContent=title;$('review-body').replaceChildren();$('review-actions').replaceChildren();if(!$('review-dialog').open)$('review-dialog').showModal();}
+async function showOfflineReading(){
+  await saveDraft();review('Offline reading on this device');
+  const owner=scope,prepared=await db.getSetting(`offline-prepared:${owner}`);
+  const info=node('p',`${books.filter(b=>!b.deleted).length} working article editions are stored in this browser. ${prepared?'Last preparation: '+new Date(prepared.at).toLocaleString()+'.':'This device has not completed offline preparation yet.'}`);
+  info.id='offline-status';info.setAttribute('role','status');
+  $('review-body').append(info,node('p','Prepare article text, saved annotations and the editor before travelling. Then test opening an article in airplane mode. PDFs and online media are not prepared.'),node('p','Use a regular browser or installed app. Incognito copies disappear when its windows close.'));
+  const details=node('details');details.append(node('summary','Transfer from iMac and storage limits'),node('p','To transfer without cloud downloads: Export backup on the iMac, transfer the JSON file to your phone, then use My Account → Import backup. Only missing article IDs are imported; existing editions are skipped.'),node('p','Do not sign out or clear browser data while you need these copies. Export a backup to keep an independent copy. Preparation includes imported article originals, but not shared or Demo libraries, external images/audio/video or uncached dictionary datasets.'));$('review-body').append(details);
+  const toggle=button(cloud.autoSyncPaused?'Resume automatic library sync':'Pause automatic library sync',async()=>{
+    if(scope!==owner)throw Error('Library changed. Reopen Offline reading.');
+    cloud.autoSyncPaused=!cloud.autoSyncPaused;await db.setSetting(`offline-reading:${owner}`,cloud.autoSyncPaused);updateAccount();await showOfflineReading();
+  });toggle.id='offline-pause';
+  const prepare=button(cloud.session?'Download & prepare article library':'Prepare device articles',async()=>{
+    if(scope!==owner)throw Error('Library changed. Reopen Offline reading.');
+    if(!await returnToLibrary())return;
+    if(!('serviceWorker' in navigator)||cloud.config.offlineEnabled===false)throw Error('Offline app loading is unavailable here. Open Reader Notes over HTTPS in a supported browser.');
+    info.textContent='Preparing the app and article copies. Keep this page open…';
+    const timeout=(promise)=>{let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Offline app preparation timed out. Reconnect and retry; saved articles are retained.')),20000);})]).finally(()=>clearTimeout(timer));};
+    await navigator.serviceWorker.register('./service-worker.js');await timeout(navigator.serviceWorker.ready);
+    for(const path of ['index.html','app.js','cloud.js','storage.js','rich-editor.js','studio/editor.html','studio/bridge.js','studio/editor.js','studio/workspace.js','studio/history.js']){
+      if(!await caches.match(new URL(path,location.href).href))throw Error('The offline app is not fully cached yet. Reconnect and retry preparation.');
+    }
+    if(cloud.session){
+      const remote=await cloud.list(books),merged=new Map(books.map(b=>[b.id,b]));
+      for(const record of remote){validateBook(record);merged.set(record.id,mergeRemote(merged.get(record.id),record));}
+      const next=[...merged.values()];await db.putBooks(owner,next);books=next;render();
+      if(cloud.config.migrationEnabled)await complete.refresh();
+    }
+    const needed=new Set(books.filter(b=>!b.deleted&&!b.richState).map(b=>b.id));
+    const originals=complete.meta.filter(m=>(m.kind==='edition'&&needed.has(m.bookId))||m.kind==='corrections');
+    for(let i=0;i<originals.length;i++){info.textContent=`Preparing imported originals ${i+1} of ${originals.length}…`;await complete.record(originals[i]);}
+    // This is a device preference, never an account-wide switch or a cloud write.
+    await db.setSetting(`offline-prepared:${owner}`,{at:new Date().toISOString(),editions:books.filter(b=>!b.deleted).length});
+    await db.setSetting(`offline-reading:${owner}`,true);cloud.autoSyncPaused=true;
+    updateAccount();await showOfflineReading();
+    $('offline-status').textContent=`Prepared ${books.filter(b=>!b.deleted).length} article ${books.filter(b=>!b.deleted).length===1?'edition':'editions'} on this device. Automatic library sync is paused. Test airplane mode before leaving.`;
+    notify('Article library prepared for offline reading. Edits stay on this device until you choose My Account → Sync now.');
+  });prepare.id='offline-prepare';
+  const storage=button('Request durable device storage',async()=>{
+    const retained=await navigator.storage?.persist?.();
+    info.textContent=retained?'The browser granted persistent storage. Keep independent backups and avoid clearing site data.':'The browser did not grant persistent storage. Copies remain available, but it may remove them under storage pressure. Keep an exported backup.';
+  });storage.id='offline-storage';
+  $('review-actions').append(prepare,toggle,storage);
+}
+$('offline-reading').onclick=()=>run(showOfflineReading);
 async function reviewConflict(id){
   await saveDraft();const book=books.find(b=>b.id===id),remote=book.conflict;if(!remote)return;
   review('Review conflicting editions');
@@ -266,11 +313,13 @@ function updateAccount(){
   $('credentials').hidden=Boolean(cloud.session)||!cloud.configured;
   $('account-button').textContent='My Account';demo.paintBadge();
   const pending=books.filter(b=>b.dirty||b.conflict).length+Object.keys(pdfLibrary.drafts).length+(pdfLibrary.uploading?1:0);
-  $('sync-indicator').textContent=!navigator.onLine?'Offline':cloud.session?(pending?'Pending':lastSync?'✓ Synced':'Not synced'):'Local';
-  $('account-sync-status').textContent=cloud.session?`${lastSync?'Last successful library sync: '+new Date(lastSync).toLocaleString():'No successful library sync recorded on this device.'}${pending?' '+pending+' editions have pending changes or conflicts.':''} Synchronization runs when signing in, saving, or reconnecting.`:'Local library stays on this browser. Sign in to synchronize a separate private account library.';
+  $('sync-indicator').textContent=!navigator.onLine?'Offline':cloud.session?(cloud.autoSyncPaused?'Device reading':pending?'Pending':lastSync?'✓ Synced':'Not synced'):'Local';
+  $('account-sync-status').textContent=cloud.session?`${lastSync?'Last successful library sync: '+new Date(lastSync).toLocaleString():'No successful library sync recorded on this device.'}${pending?' '+pending+' editions have pending changes or conflicts.':''} ${cloud.autoSyncPaused?'':'Synchronization runs when signing in, saving, or reconnecting.'}`:'Local library stays on this browser. Sign in to synchronize a separate private account library.';
   $('account-library-count').textContent=`${articleRows(books.filter(b=>!b.deleted),complete.meta).length} articles · ${books.filter(b=>!b.deleted).length} working editions in ${groupedBooks(books.filter(b=>!b.deleted),complete.meta).length} collections · ${books.filter(b=>b.deleted).length} in trash · ${pdfBooks.size} device-only PDF attachments · ${pdfLibrary.records.filter(r=>r.status==='ready'&&!r.deleted).length} cloud PDFs · ${pdfLibrary.device.records.filter(r=>!r.deleted).length} device-only PDFs`;
   $('account-publications').disabled=!cloud.session||!cloud.sharingReady;
   $('sync-library').disabled=!cloud.session;
+  if(cloud.autoSyncPaused)$('account-sync-status').textContent+=' Automatic library sync is paused on this device. Save keeps device drafts; Sync now exchanges changes once.';
+  $('save').textContent=cloud.autoSyncPaused?'Save on device':'Save & sync';
 }
 async function showMyPublications(){
  if(!cloud.session||!cloud.sharingReady)throw Error('Sign in to review your publications.');
@@ -309,7 +358,7 @@ for(const id of ['title','language','content','notes'])$(id).oninput=()=>{
   editGeneration++;unsaved=true;status('Unsaved changes…');clearTimeout(timer);timer=setTimeout(()=>run(saveDraft,true),650);
 };
 $('save').onclick=()=>run(sync);
-$('sync-library').onclick=()=>run(async()=>{if(!cloud.session){notify('Sign in to synchronize. Local articles remain on this device.');return;}await sync();});
+$('sync-library').onclick=()=>run(async()=>{if(!cloud.session){notify('Sign in to synchronize. Local articles remain on this device.');return;}await sync({force:true});});
 async function returnToLibrary(){if(!tools.confirmLeave())return false;await pdfLibrary.flush();await saveDraft();pdfLibrary.close();demo.close();rich.close();tools.navigateAway();active=null;closePdf();$('workspace-view').hidden=true;$('library-view').hidden=false;render();return true;}
 $('back').onclick=()=>run(returnToLibrary);
 // Only lightweight menus dismiss on outside click; editing dialogs keep their input.
@@ -422,7 +471,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.c
 window.addEventListener('beforeunload',e=>{if(unsaved||busy||tools.wordDirty||pdfLibrary.uploading||linkImports.running){e.preventDefault();e.returnValue='';}});
 window.addEventListener('offline',updateAccount);
 window.addEventListener('online',()=>run(sync));
-setInterval(()=>{if(!busy&&!unsaved&&cloud.session&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName))run(sync);},60_000);
+setInterval(()=>{if(!cloud.autoSyncPaused&&navigator.onLine&&!document.hidden&&Date.now()>=cloud.autoSyncAfter&&!busy&&!unsaved&&cloud.session&&!document.querySelector('dialog[open]')&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName))run(sync);},5*60_000);
 await run(async()=>{
   await db.openStore();await cloud.restore();
   let authReturn=false,linkError;

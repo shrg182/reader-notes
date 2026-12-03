@@ -217,7 +217,7 @@ let browser;
   console.log('PASS migration preview, inert legacy HTML, version-1 storage upgrade, byte-exact staging, trial import, duplicate/conflict protection and transaction rollback');
 
   const documents=new Map(),publications=new Map(),contributionDrafts=new Map(),contributionSnapshots=new Map(),groups=[],members=[];
-  let offline=false,signupRedirect,recoveryRedirect;
+  let offline=false,quota=false,signupRedirect,recoveryRedirect;
   const accountA='a1000000-0000-4000-8000-000000000001',accountB='b1000000-0000-4000-8000-000000000002';
   const cloudContext=await browser.newContext();
   cloudContext.setDefaultTimeout(15000);
@@ -226,6 +226,7 @@ let browser;
   const mockCloud=async route=>{
     if(offline){await route.abort('internetdisconnected');return;}
     const req=route.request(),url=new URL(req.url());let body={};
+    if(quota&&url.pathname.startsWith('/rest/'))return route.fulfill({status:402,contentType:'application/json',body:JSON.stringify({message:'Egress quota exceeded'})});
     try{body=req.postDataJSON()||{};}catch{}
     const respond=data=>route.fulfill({contentType:'application/json',body:JSON.stringify(data)});
     if(url.pathname==='/auth/v1/token'){
@@ -237,7 +238,12 @@ let browser;
     if(url.pathname==='/auth/v1/recover'){recoveryRedirect=url.searchParams.get('redirect_to');return respond({});}
     const owner=req.headers().authorization?.replace('Bearer ','');
     if(url.pathname==='/auth/v1/user')return respond({id:owner,email:'a@example.com'});
-    if(url.pathname==='/rest/v1/reader_documents')return respond([...documents.values()].filter(d=>d.user_id===owner));
+    if(url.pathname==='/rest/v1/reader_documents'){
+      let rows=[...documents.values()].filter(d=>d.user_id===owner).sort((a,b)=>a.id.localeCompare(b.id));
+      const filter=url.searchParams.get('id');if(filter?.startsWith('in.(')){const ids=filter.slice(4,-1).split(',');rows=rows.filter(d=>ids.includes(d.id));}
+      const offset=Number(url.searchParams.get('offset')||0),limit=Number(url.searchParams.get('limit')||1000);rows=rows.slice(offset,offset+limit);
+      return respond(url.searchParams.get('select')==='id,revision'?rows.map(({id,revision})=>({id,revision})):rows);
+    }
     if(url.pathname==='/rest/v1/rpc/save_reader_document'){
       const key=owner+':'+body.p_id,old=documents.get(key);
       if((old?.revision||0)!==body.p_revision)return respond({conflict:true,document:old});
@@ -310,6 +316,13 @@ let browser;
   offline=false;await cp.locator('#save').click();
   await cp.waitForFunction(()=>document.querySelector('#save-status').textContent==='Synced');
   assert.equal(documents.get(key).notes,'Offline draft survives');
+  quota=true;await cp.locator('#notes').fill('Quota draft survives');await cp.locator('#save').click();
+  await cp.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Cloud usage limit reached'));
+  await cp.reload();await cp.waitForFunction(()=>!document.querySelector('#new-book').disabled);await cp.locator('.article-title').click();
+  assert.equal(await cp.locator('#notes').inputValue(),'Quota draft survives');
+  quota=false;await cp.locator('#save').click();await cp.waitForFunction(()=>document.querySelector('#save-status').textContent==='Synced');
+  assert.equal(documents.get(key).notes,'Quota draft survives');
+  await cp.locator('#notes').fill('Offline draft survives');await cp.locator('#save').click();await cp.waitForFunction(()=>document.querySelector('#save-status').textContent==='Synced');
   await cp.locator('#account-button').click();await cp.locator('#sign-out').click();
   await cp.waitForFunction(()=>document.querySelector('#identity').textContent==='Local library · this browser');
   assert.equal(await cp.locator('#notes').inputValue(),'','Signing out clears the previous reader’s editor fields');

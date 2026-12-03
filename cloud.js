@@ -1,5 +1,9 @@
 import {validateBook} from './core.js';
 import {getSetting,setSetting} from './storage.js';
+function validateBookId(id){
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw new Error('Cloud returned an invalid article ID.');
+  return id;
+}
 export class Cloud {
   constructor(config) {
     this.config=config||{};
@@ -9,6 +13,7 @@ export class Cloud {
     this.sharingReady=this.configured&&config?.sharingEnabled===true;
     this.session=null;
     this.refreshing=null;
+    this.autoSyncAfter=0;
   }
   get configured(){return Boolean(this.url && this.key);}
   async request(path,{method='GET',body,token,auth=false}={}) {
@@ -18,7 +23,12 @@ export class Cloud {
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
       const error=new Error(data.msg||data.message||data.error_description||data.error||`Request failed (${response.status}).`);
-      error.status=response.status;error.auth=auth;throw error;
+      error.status=response.status;error.auth=auth;
+      if(response.status===402||response.status===429||/egress|quota|spend cap|usage limit/i.test(error.message)){
+        this.autoSyncAfter=Date.now()+60*60*1000;
+        error.message='Cloud usage limit reached. Device drafts are retained; automatic sync pauses for one hour. You can keep editing and export a backup, or retry Sync manually.';
+      }else if(response.status>=500)this.autoSyncAfter=Date.now()+5*60*1000;
+      throw error;
     }
     return data;
   }
@@ -68,13 +78,27 @@ export class Cloud {
     catch{} // Clearing this device must remain possible offline.
     await setSetting('session',null);this.session=null;
   }
-  async list(){
+  async list(local=[]){
     const token=await this.token(),all=[];
     for(let offset=0;;offset+=1000){
-      const page=await this.request(`/rest/v1/reader_documents?select=*&order=id.asc&limit=1000&offset=${offset}`,{token});
+      const page=await this.request(`/rest/v1/reader_documents?select=id,revision&order=id.asc&limit=1000&offset=${offset}`,{token});
       if(!Array.isArray(page))throw new Error('Cloud returned an invalid library.');
-      all.push(...page);if(page.length<1000)return all;
+      all.push(...page);if(page.length<1000)break;
     }
+    const known=new Map(local.map(book=>[book.id,book]));
+    const changed=all.filter(row=>{
+      if(typeof row.id!=='string'||!Number.isSafeInteger(row.revision)||row.revision<1)throw new Error('Cloud returned an invalid library revision.');
+      const book=known.get(row.id);
+      return !book||book.revision!==row.revision;
+    });
+    const documents=[];
+    for(let offset=0;offset<changed.length;offset+=50){
+      const ids=changed.slice(offset,offset+50).map(row=>validateBookId(row.id));
+      const page=await this.request(`/rest/v1/reader_documents?select=*&id=in.(${ids.join(',')})&order=id.asc`,{token});
+      if(!Array.isArray(page)||page.length!==ids.length||new Set(page.map(row=>row.id)).size!==ids.length||page.some(row=>!ids.includes(row.id)))throw new Error('Cloud returned an incomplete library. Retry Sync; device drafts are retained.');
+      documents.push(...page);
+    }
+    return documents;
   }
   async save(book) {
     if(book.richState)return this.request('/rest/v1/rpc/save_reader_rich_document',{method:'POST',token:await this.token(),body:{p_document:validateBook(book),p_revision:book.revision}});
