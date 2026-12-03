@@ -426,3 +426,7 @@ body.pdf-open{height:100dvh;overflow:hidden;display:flex;flex-direction:column}b
 #demo-pdf-reader .pdf-reader-body{position:relative;height:65dvh}#demo-pdf-reader .pdf-page-scroll{position:absolute;inset:0;height:auto}
 
 #account-button{display:inline-flex;align-items:center;gap:7px}.demo-badge{display:inline-block;background:#e8f0fe;color:#174ea6;border:1px solid #c2d7fa;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:600;line-height:1.5;white-space:nowrap}
+
+#education-library{width:min(900px,95vw);max-height:90dvh;overflow:auto}#education-library .education-lesson{padding:16px 8px;border-top:1px solid #d5dfd3;overflow-wrap:anywhere}#education-library .education-selected{border-left:4px solid #315547;background:#f1f6ed}#education-library button{margin:4px;min-height:44px}#education-library h3{font-size:1.1rem}#education-library p{line-height:1.6}
+
+#education-library .education-heading{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:12px;background:white;padding:8px 0;z-index:1}#education-library .education-heading h2{font-size:1.1rem;margin:0}#education-library .education-heading button{flex-shrink:0}#education-library summary{cursor:pointer;min-height:44px;padding:12px 0}

@@ -81,3 +81,6 @@ export async function clearAccount(scope) {
     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });
 }
+
+// Unique insert protects study editions against concurrent duplicate imports.
+export const addBook=(scope,book)=>transaction('books','readwrite',s=>s.add({...book,key:`${scope}:${book.id}`,scope}));

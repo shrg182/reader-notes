@@ -211,3 +211,7 @@ sync, migration adapters, then EPUB and installable offline support. The current
 preview requires a network connection to load its shell; offline drafts work in
 an already open tab but there is no service worker yet. Real SQL deployment,
 real email recovery, and physical phone/tablet tests remain unverified.
+
+## Calendar182 education
+
+Open **Calendar182 Education** in My Library to add personal study editions of the maintained calendar tutorials, glossary and exercises. Calendar’s **Open in reader_notes** link opens the corresponding lesson. Highlights and annotations use the existing private rich editor; repeated imports do not overwrite them. See [Calendar education](CALENDAR_EDUCATION.md).

@@ -1,3 +1,4 @@
+import {lessonMetadata,COLLECTION as EDUCATION_COLLECTION} from './education-model.js';
 import {TAXONOMY,SOURCE_PATHS} from './library-taxonomy.js';
 import {arrangeRows} from './organize-model.js';
 export const categories=Object.entries(TAXONOMY.CATEGORIES).map(([id,[title]])=>({id,title}));
@@ -19,7 +20,7 @@ export function classifyImport(meta){
 }
 export function groupedBooks(books,metadata){
  const index=new Map(metadata.filter(x=>x.bookId).map(x=>[x.bookId,x]));const groups=new Map();
- for(const book of books){const meta=index.get(book.id),group=book.categoryId?{category:book.categoryId,categoryTitle:book.categoryTitle,collection:book.collectionId||'',collectionTitle:book.collectionTitle||'',path:meta?classifyImport(meta).path:''}:meta?classifyImport(meta):{category:'personal',collection:'personal',categoryTitle:'My reading materials',collectionTitle:'My reading materials',path:''};const key=group.category+':'+group.collection;if(!groups.has(key))groups.set(key,{...group,books:[]});groups.get(key).books.push(book);}
+ for(const book of books){const meta=index.get(book.id),group=book.categoryId?{category:book.categoryId,categoryTitle:book.categoryTitle,collection:book.collectionId||'',collectionTitle:book.collectionTitle||'',path:meta?classifyImport(meta).path:''}:lessonMetadata(book)?{...EDUCATION_COLLECTION,path:'calendar182/'+lessonMetadata(book).slug}:meta?classifyImport(meta):{category:'personal',collection:'personal',categoryTitle:'My reading materials',collectionTitle:'My reading materials',path:''};const key=group.category+':'+group.collection;if(!groups.has(key))groups.set(key,{...group,books:[]});groups.get(key).books.push(book);}
  const order=[...Object.keys(TAXONOMY.CATEGORIES),'other','personal'];
  const collectionOrder=g=>!g.collection?-1:((TAXONOMY.CATEGORY_COLLECTIONS[g.category]||[]).indexOf(g.collection)<0?100000:(TAXONOMY.CATEGORY_COLLECTIONS[g.category]||[]).indexOf(g.collection));
  return [...groups.values()].sort((a,b)=>order.indexOf(a.category)-order.indexOf(b.category)||collectionOrder(a)-collectionOrder(b)||a.collectionTitle.localeCompare(b.collectionTitle));
@@ -27,6 +28,7 @@ export function groupedBooks(books,metadata){
 
 // Titles are editable and are never used to identify an article.
 export function articleIdentity(book,meta){
+ const education=lessonMetadata(book);if(education)return 'path:calendar182/'+(education.slug==='README.md'?'00-reading-guide.md':education.slug)+':'+education.revision;
  const key=meta?.sourceKey||'';
  const chapter=key.match(/^jianshang:(chapter_\d+):editor(?::v\d+(?::[^:]+)?)?$/);
  const path=SOURCE_PATHS[key]||meta?.sourcePath||(chapter?`jianshang/${chapter[1]}/editor.html`:'');

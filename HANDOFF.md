@@ -1,3 +1,9 @@
+# Calendar182 Education integration — December 3, 2026
+
+Added Calendar182 Education to My Library and support for public #learn=calendar182&lesson=… links. Public source catalog comes only from the fixed calendar182/education-reader/catalog.json URL, generated from Calendar's maintained Markdown. Adding an edition is an explicit user action; creates a unique personal UUID with add() and records stable source/version metadata, never overwrites an existing book or auto-restores Trash. Rich-state preferences preserve lesson identity/source version through saves, backup and existing account sync. Inferred grouping is Courses & Technical Learning → Calendar182 · Tutorials & Education; explicit Move / Organize placements take precedence. A source update offers a separate edition and retains annotations in the prior copy. No schema/auth/access changes, credentials or private data transfer between apps. Use the Reader Notes account to sync reading editions; Calendar’s notes/cloud system stays separate. See CALENDAR_EDUCATION.md.
+
+The original handoff follows below. Preserve unrelated untracked notes/output/tmp files in this repository.
+
 # Study Studio rich editor — version 0.6
 
 The user requested Study Studio UI and inherited editing behavior. Added a trusted

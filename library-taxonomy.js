@@ -1,6 +1,7 @@
 // Public category and collection labels from Study Studio. No private article data.
 export const TAXONOMY={
   "COLLECTIONS": {
+    "calendar182_education": "Calendar182 · Tutorials & Education",
     "rongzhai_suibi": "《容斋随笔》",
     "guwen_guanzhi": "《古文观止》",
     "chinese_wars": "中国历代战争",
@@ -80,6 +81,7 @@ export const TAXONOMY={
       "mao_annotated_24_histories"
     ],
     "courses": [
+      "calendar182_education",
       "ai_course",
       "python",
       "tcm_foundations",

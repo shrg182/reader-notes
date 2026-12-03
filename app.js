@@ -1,3 +1,5 @@
+import {EducationLibrary} from './education-library.js';
+import {educationLink} from './education-model.js';
 import {PdfLibrary} from './pdf-library.js';
 import {LinkImporter} from './link-import.js';
 import {DemoLibrary} from './demo-library.js';
@@ -43,7 +45,7 @@ const complete=new CompleteMigration({cloud,context:()=>({scope,books,book:curre
 const rich=new RichEditor({context:()=>({scope,books,book:current()}),notify,
   onDirty:()=>{unsaved=true;editGeneration++;status('Unsaved rich edits…');},
   onState:values=>{if(!current())return;if(rich.value!==current().richState||values.content!==$('content').value){$('content').value=values.content;unsaved=true;editGeneration++;clearTimeout(timer);timer=setTimeout(()=>run(saveDraft,true),800);}},
-  onAction:async m=>{if(m.action==='sync')return run(sync);if(m.action==='library'||m.action==='collection')return run(async()=>{const group=classifyImport(complete.meta.find(x=>x.bookId===active));if(!await returnToLibrary())return;if(m.action==='collection'){$('library-category').value=group.category;render();$('library-collection').value=group.collection;render();}});if(m.action==='offline'){review('Offline reading');$('review-body').append(node('p','Previously opened working editions and their saved media remain on this device. Connect once to prepare an imported original. Offline edits stay queued for account synchronization; export backups before clearing browser data.'));return;}if(m.action==='install'){if(installPrompt){await installPrompt.prompt();installPrompt=null;}else{review('Install Reader Notes');$('review-body').append(node('p','Use your browser’s Install app command, or Add to Home Screen on your phone. The app must first be opened online to prepare offline reading.'));}return;}if(m.action==='account')$('account-button').click();if(m.action==='sharing')return run(async()=>{await saveDraft();await sharing.openOwn();});if(m.action==='backup')return run(exportBackup);if(m.action==='source'&&/^https?:\/\//.test(m.url||'')){review('Original source');const a=node('a','Open original source');a.href=m.url;a.target='_blank';a.rel='noopener noreferrer';$('review-body').append(a);return;}if(m.action==='dictionary'||m.action==='settings'){document.body.classList.add('studio-extras-open');if(m.action==='dictionary'){await tools.revealDictionary();$('import-dictionary-query').focus();}}}
+  onAction:async m=>{if(m.action==='sync')return run(sync);if(m.action==='library'||m.action==='collection')return run(async()=>{const group=classifyImport(complete.meta.find(x=>x.bookId===active));if(!await returnToLibrary())return;if(m.action==='collection'){$('library-category').value=group.category;render();$('library-collection').value=group.collection;render();}});if(m.action==='offline'){review('Offline reading');$('review-body').append(node('p','Previously opened working editions and their saved media remain on this device. Connect once to prepare an imported original. Offline edits stay queued for account synchronization; export backups before clearing browser data.'));return;}if(m.action==='install'){if(installPrompt){await installPrompt.prompt();installPrompt=null;}else{review('Install Reader Notes');$('review-body').append(node('p','Use your browser’s Install app command, or Add to Home Screen on your phone. The app must first be opened online to prepare offline reading.'));}return;}if(m.action==='account')$('account-button').click();if(m.action==='sharing')return run(async()=>{await saveDraft();await sharing.openOwn();});if(m.action==='backup')return run(exportBackup);if(m.action==='source'&&/^https?:\/\//.test(m.url||'')){const lesson=educationLink(m.url);if(lesson)return run(()=>education.visitLesson(lesson));review('Original source');const a=node('a','Open original source');a.href=m.url;a.target='_blank';a.rel='noopener noreferrer';$('review-body').append(a);return;}if(m.action==='dictionary'||m.action==='settings'){document.body.classList.add('studio-extras-open');if(m.action==='dictionary'){await tools.revealDictionary();$('import-dictionary-query').focus();}}}
 });
 tools.rich=rich;rich.onLoaded=()=>tools.syncRichPanels();
 rich.onSelection=value=>{tools.selected=value;};
@@ -56,6 +58,7 @@ async function refreshLinkResults(results=[]){const owner=scope;for(const result
 const organizer=new LibraryOrganizer({cloud,pdfs:pdfLibrary,context:()=>({scope,busy}),rename:renameLibraryArticle,getBooks:()=>libraryBooks(),metadata:()=>complete.meta,onChanged:()=>{render();updateAccount();},run,notify,getSource:id=>linkImports.sources.find(s=>s.id===id)});
 const study=new StudyEdition({cloud,context:()=>({scope,book:current()}),source:id=>linkImports.sources.find(s=>s.id===id),saveDraft,apply:applyStudyEdition,run});
 const demo=new DemoLibrary({cloud,context:()=>({scope}),run,notify,beforeOpen:returnToLibrary,onClose:()=>{$('library-view').hidden=false;render();}});
+const education=new EducationLibrary({context:()=>({scope,books}),run,notify,beforeOpen:returnToLibrary,create:importEducationBook,open:openBook});
 linkImports.organizer=organizer;linkImports.installPlacementControls();
 function libraryBooks(){const categoryIndex=new Map(pdfLibrary.categoryOptions().map(c=>[c.id,c.title]));return [...books.map(book=>{const category=pdfLibrary.assignments.find(a=>a.document_id===book.id);return category?{...book,categoryId:category.category_id,categoryTitle:categoryIndex.get(category.category_id)||'My reading materials'}:book;}),...pdfLibrary.books].map(book=>organizer.enabled?organizer.decorate(book):book);}
 function node(tag,text,className){const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n;}
@@ -83,7 +86,7 @@ async function acquireLock(nextScope){
   });
 }
 async function loadScope(){
-  ready=false;rich.close();demo.reset();study.reset();organizer.reset();pdfLibrary.reset();
+  ready=false;rich.close();education.reset();demo.reset();study.reset();organizer.reset();pdfLibrary.reset();
   const next=cloud.session?`account:${cloud.session.user.id}`:'local';
   await acquireLock(next);
   activityToken++;readingActivity={};originalActivity={};libraryExpansion.clear();scope=next;lastSync=await db.getSetting(`last-sync:${scope}`)||null;pdfBooks=new Set((await db.listAssets(scope)).filter(a=>!['cloud-pdf:','device-pdf:','mixed-file:'].some(prefix=>a.key.slice(scope.length+1).startsWith(prefix))).map(a=>a.key.slice(scope.length+1)));books=await db.listBooks(scope);active=null;unsaved=false;closePdf();
@@ -187,6 +190,13 @@ async function saveDraft(){
   if(!sameEdition(book,{...book,...values}))await changeBook(book,values);
   unsaved=generation!==editGeneration;rich.saved(cloud.session?'已保存到设备 · 云端同步由账户管理':'已保存到本机');
   status(unsaved?'Unsaved changes…':cloud.session?'Saved on this device · waiting to sync':'Saved on this device');updateAccount();
+}
+async function importEducationBook(value){
+ const owner=scope;validateBook(value);
+ // Never overwrite an existing working edition, even on repeated imports.
+ if(books.some(b=>b.id===value.id))throw Error('This edition already exists. Open its saved copy.');
+ const book={...value,revision:0,dirty:true,history:[],updatedAt:new Date().toISOString()};
+ await db.addBook(owner,book);if(scope!==owner)throw Error('Library changed. The edition remains in its original library.');books.push(book);render();updateAccount();
 }
 async function createBook(title='Untitled article',content=''){
   await pdfLibrary.flush();pdfLibrary.close();await saveDraft();
@@ -432,3 +442,6 @@ await run(async()=>{
 });
 
 if(window.READER_CONFIG.offlineEnabled!==false&&'serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+
+await run(()=>education.handleRoute());
+window.addEventListener('hashchange',()=>{if(ready)run(()=>education.handleRoute());});

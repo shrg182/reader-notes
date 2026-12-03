@@ -1,0 +1,11 @@
+# Calendar182 learning collection
+
+Calendar182 keeps the maintained lesson sources in its `education/` folder. Its Pages build generates the public catalog at https://shrg182.github.io/calendar182/education-reader/catalog.json. Reader Notes fetches only this fixed public address; a lesson link carries a public slug, never login tokens, notes or account identifiers.
+
+Open **Calendar182 Education** in My Library, or **Open in reader_notes** from a Calendar Education lesson. Review the library shown (signed-in private library or local browser), then choose **Add study copy**, or **Add missing lessons** for the collection. Existing editions are opened without replacing text or annotations. A changed source offers **Create latest edition**, with a different content-version ID; previous editions stay in the library. An edition in Trash is not restored automatically. Library Move / Organize remains available to change placement.
+
+The collection appears under **Courses & Technical Learning → Calendar182 · Tutorials & Education**. Each saved edition uses the existing rich editor for highlights, colored underlines, notes, footnotes, undo/redo and exports. Private copies and source-version metadata are carried in the existing rich-state backup/account save format. Use Save & sync in a signed-in Reader Notes library for its existing synchronization. Calendar and Reader Notes logins and private stores remain separate; annotations do not appear inside Calendar in this stage.
+
+Public tutorial formatting is generated safely from Markdown, including tables, lists and code blocks. Raw HTML and remote images are excluded. Relative tutorial links open the matching lesson through the collection; references to repository files and official sources remain external links. Mermaid diagrams are readable code with their existing prose explanation. After first load, the public catalog is retained for offline use, alongside already saved working editions.
+
+No new database schema, permission, sharing policy or account-access grant is introduced. Public lessons are added only after an explicit library action. Existing private books, dictionaries, sharing settings and migration archives are untouched. Updating a source never automatically moves highlights to changed text; keep the annotated prior edition and review the new edition separately.
